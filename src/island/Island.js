@@ -83,21 +83,23 @@ export function createIsland(root, { onClassic }) {
       </div>
     </header>
 
+    <div class="isl-rail">
     <section class="isl-hero">
       <h1><b>${esc(profile.name)}'s</b><b>Island</b><span>ERP · IT · Design</span></h1>
       <button class="isl-under" type="button" data-go="0">Take the tour</button>
     </section>
+    <aside class="isl-card" aria-live="polite"></aside>
+    </div>
 
     <nav class="isl-steps" aria-label="Parts of the island">
       ${SECTIONS.map((s, i) => `<button type="button" data-step="${i}" aria-pressed="false"><span class="num">${s.n}</span><span class="lbl"><b>${esc(s.title)}</b>${esc(s.sub)}</span></button>`).join('<i class="sep" aria-hidden="true"></i>')}
     </nav>
 
-    <div class="isl-callout" hidden>
+    <div class="isl-callout">
       <button class="isl-round big" type="button" data-callout></button>
       <span class="cl-label"></span>
     </div>
 
-    <aside class="isl-card" aria-live="polite"></aside>
 
     <button class="isl-scroll" type="button" data-next aria-label="Next part of the island">${ICON.mouse}<span>Scroll down</span></button>`;
   root.appendChild(el);
@@ -113,7 +115,7 @@ export function createIsland(root, { onClassic }) {
   const steps = [...el.querySelectorAll('[data-step]')];
 
   /* ---------- three.js ---------- */
-  const small = matchMedia('(max-width: 760px)');
+  const small = matchMedia('(max-width: 900px)');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -140,26 +142,40 @@ export function createIsland(root, { onClassic }) {
 
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   const DIR = new THREE.Vector3(1, 0.86, 1).normalize();
-  const view = { target: new THREE.Vector3(0, 0.4, 0), zoom: 0.55 }; // starts zoomed out, eases in
+  const view = { target: new THREE.Vector3(0, 0.4, 0), zoom: 0.6 }; // starts zoomed out, eases in
   const goal = { target: new THREE.Vector3(0, 0.4, 0), zoom: 1 };
-  let W = 1, H = 1;
+  let W = 0, H = 1;
 
-  // where the island should sit on screen (pixels), refreshed on resize and when the card changes
-  const focus = { x: 0.5, y: 0.5, h: 1 };
+  // the free area between the left rail and the numbers, where the island lives (pixels)
+  const area = { l: 0, r: 1, t: 0, b: 1 };
+  const rail = $('.isl-rail');
+  const stepsEl = $('.isl-steps');
   function measure() {
-    const mobile = small.matches;
-    if (mobile) {
+    if (!W) return;
+    fitCard();
+    const top = $('.isl-top').getBoundingClientRect().bottom;
+    if (small.matches) {
       el.style.setProperty('--card-h', `${card.offsetHeight}px`);
-      const top = $('.isl-hero').getBoundingClientRect().bottom + 8;
-      const bottom = $('.isl-steps').getBoundingClientRect().top - 8;
-      focus.x = W / 2;
-      focus.y = (top + bottom) / 2;
-      focus.h = Math.max(120, bottom - top);
+      area.l = 0;
+      area.r = W;
+      area.t = $('.isl-hero').getBoundingClientRect().bottom + 8;
+      area.b = stepsEl.getBoundingClientRect().top - 8;
     } else {
-      focus.x = W * 0.52;
-      focus.y = H * 0.54;
-      focus.h = H * 0.74;
+      const rr = Math.max($('.isl-hero').getBoundingClientRect().right, card.getBoundingClientRect().right);
+      area.l = rr + 24;
+      area.r = stepsEl.getBoundingClientRect().left - 24;
+      area.t = top + 8;
+      area.b = H - 24;
     }
+    if (area.b - area.t < 120) area.b = area.t + 120;
+    if (area.r - area.l < 160) { area.l = 0; area.r = W; }
+  }
+
+  // show as many list items in the card as fit next to the title, never overlapping it
+  function fitCard() {
+    const items = [...card.querySelectorAll('.isl-item')];
+    items.forEach((it) => { it.hidden = false; });
+    for (let i = items.length - 1; i > 0 && card.scrollHeight > card.clientHeight + 1; i--) items[i].hidden = true;
   }
 
   function layout() {
@@ -171,12 +187,15 @@ export function createIsland(root, { onClassic }) {
 
   function applyCamera() {
     const aspect = W / H;
-    const mobile = small.matches;
-    // fit the whole island (about 22 x 14 units on screen) into the space it has
-    let half = Math.max(22 / (2 * aspect * (mobile ? 1.04 : 0.56)), (7 * H) / focus.h);
+    const aw = (area.r - area.l) * (small.matches ? 1.04 : 1);
+    const ah = area.b - area.t;
+    // the whole island is about 22 x 14 units on screen: fit it into the free area
+    let half = Math.max((11 * H) / aw, (7 * H) / ah);
     half /= view.zoom;
-    const ox = ((W / 2 - focus.x) / W) * 2 * half * aspect;
-    const oy = ((focus.y - H / 2) / H) * 2 * half;
+    const cx = (area.l + area.r) / 2;
+    const cy = (area.t + area.b) / 2;
+    const ox = ((W / 2 - cx) / W) * 2 * half * aspect;
+    const oy = ((cy - H / 2) / H) * 2 * half;
     cam.left = -half * aspect + ox;
     cam.right = half * aspect + ox;
     cam.top = half + oy;
@@ -185,6 +204,18 @@ export function createIsland(root, { onClassic }) {
     cam.lookAt(view.target);
     cam.updateProjectionMatrix();
   }
+
+  // smooth camera moves: ease in and out over a fixed time
+  const tween = { from: { target: new THREE.Vector3(0, 0.4, 0), zoom: 0.6 }, t0: 0, dur: 1600, done: false };
+  function moveCamera() {
+    tween.from.target.copy(view.target);
+    tween.from.zoom = view.zoom;
+    tween.t0 = performance.now();
+    tween.dur = reduced ? 0 : 1100;
+    tween.done = false;
+    el.classList.remove('settled');
+  }
+  const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
   /* ---------- sections ---------- */
   let current = null;
@@ -226,28 +257,31 @@ export function createIsland(root, { onClassic }) {
     if (i < 0) {
       goal.target.set(0, 0.4, 0);
       goal.zoom = 1;
-      callout.hidden = true;
     } else {
       const s = SECTIONS[i];
       const lm = island.landmarks[i];
       // turn the island back to its home angle so the focused part faces the viewer
       spin.goal = Math.round(holder.rotation.y / (Math.PI * 2)) * Math.PI * 2;
       goal.target.copy(lm.center);
-      goal.zoom = small.matches ? 1.3 : 1.22;
-      callout.hidden = false;
+      goal.zoom = small.matches ? 1.12 : 1.15;
       callout.querySelector('[data-callout]').innerHTML = s.icon;
       callout.querySelector('[data-callout]').dataset.open = s.open;
       callout.querySelector('[data-callout]').setAttribute('aria-label', s.callout);
       callout.querySelector('.cl-label').textContent = s.callout;
-      callout.classList.remove('in');
-      void callout.offsetWidth;
-      callout.classList.add('in');
     }
     $('.isl-scroll span').textContent = i >= SECTIONS.length - 1 ? 'Back to top' : 'Scroll down';
-    card.classList.remove('in');
-    void card.offsetWidth;
+    moveCamera();
+    // cross-fade the card: out, swap, in
+    clearTimeout(go.swap);
+    if (!card.innerHTML || reduced) swapCard();
+    else {
+      card.classList.add('out');
+      go.swap = setTimeout(swapCard, 180);
+    }
+  }
+  function swapCard() {
     renderCard();
-    card.classList.add('in');
+    card.classList.remove('out');
     measure();
   }
 
@@ -269,12 +303,16 @@ export function createIsland(root, { onClassic }) {
 
   const modalOpen = () => document.querySelector('.modal.on');
   let wheelLock = 0;
+  let wheelSum = 0;
   addEventListener('wheel', (e) => {
-    if (modalOpen() || Math.abs(e.deltaY) < 8) return;
+    if (modalOpen()) return;
     const now = performance.now();
-    if (now < wheelLock) return;
-    wheelLock = now + 750;
-    go(current + (e.deltaY > 0 ? 1 : -1));
+    if (now < wheelLock) { wheelSum = 0; return; }
+    wheelSum += e.deltaY;
+    if (Math.abs(wheelSum) < 40) return;
+    wheelLock = now + 900;
+    go(current + (wheelSum > 0 ? 1 : -1));
+    wheelSum = 0;
   }, { passive: true });
   addEventListener('keydown', (e) => {
     if (modalOpen() || e.target.closest?.('input,textarea')) return;
@@ -342,7 +380,7 @@ export function createIsland(root, { onClassic }) {
   const place = (dot, p) => { dot.style.transform = `translate(${p.x}px, ${p.y}px)`; };
 
   function updateOverlay() {
-    if (current < 0 || callout.hidden) return;
+    if (current < 0) return;
     const lm = island.landmarks[current];
     const a = toScreen(lm.top);
     const mobile = small.matches;
@@ -354,11 +392,14 @@ export function createIsland(root, { onClassic }) {
     const side = mobile ? (a.x > W / 2 ? -1 : 1) : s.side;
     const rise = mobile ? 1 : s.rise;
     let cy = a.y - rise * run;
-    cy = Math.max(mobile ? 150 : 120, Math.min(H - (mobile ? 280 : 120), cy));
+    const chh = callout.offsetHeight || 62;
+    cy = Math.max(area.t + chh / 2, Math.min(area.b - chh / 2, cy));
     const dy = Math.abs(a.y - cy);
     let cx = a.x + side * (dy + (mobile ? 24 : 60));
     let left = side > 0 ? cx : cx - cw;
-    left = Math.max(12, Math.min(W - cw - 12, left));
+    const minL = mobile ? 12 : area.l;
+    const maxL = (mobile ? W - 12 : area.r) - cw;
+    left = Math.max(minL, Math.min(maxL, left));
     cx = side > 0 ? left : left + cw;
     callout.style.transform = `translate(${left}px, ${cy - callout.offsetHeight / 2}px)`;
     callout.classList.toggle('left', side < 0);
@@ -384,9 +425,14 @@ export function createIsland(root, { onClassic }) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(clock.getDelta(), 0.05);
     t += dt;
-    const k = reduced ? 1 : 1 - Math.exp(-dt * 3.2);
-    view.target.lerp(goal.target, k);
-    view.zoom += (goal.zoom - view.zoom) * k;
+    const p = tween.dur ? Math.min(1, (performance.now() - tween.t0) / tween.dur) : 1;
+    const e = ease(p);
+    view.target.lerpVectors(tween.from.target, goal.target, e);
+    view.zoom = tween.from.zoom + (goal.zoom - tween.from.zoom) * e;
+    if (p >= 1 && !tween.done) {
+      tween.done = true;
+      el.classList.add('settled');
+    }
     holder.rotation.y += (spin.goal - holder.rotation.y) * (reduced ? 1 : 1 - Math.exp(-dt * 6));
     island.update(t, reduced);
     applyCamera();
@@ -401,6 +447,8 @@ export function createIsland(root, { onClassic }) {
   new ResizeObserver(layout).observe(stage);
   layout();
   go(-1);
+  tween.from.zoom = 0.6;
+  tween.dur = reduced ? 0 : 1600;
   frame();
   requestAnimationFrame(() => el.classList.add('ready'));
   return { go };
