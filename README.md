@@ -31,8 +31,8 @@ Almost everything lives in **one file: [`src/data/portfolio.js`](src/data/portfo
 | "Why hire me" cards (each links to its proof) | `profile.whyHire` |
 | "At a glance" facts for recruiters | `profile.atAGlance` |
 | Growth timeline (2022 → 2026) | `profile.milestones` |
-| Big numbers under the hero | `profile.keyFacts` |
-| Skills (chips that filter projects) | `profile.skills` |
+| 4 key facts under the intro | `profile.keyFacts` |
+| Skills | `profile.skills` |
 | Recommendation quote | `profile.testimonial` |
 | Projects (11) | `projects` |
 | Jobs and education | `experience` |
@@ -59,7 +59,7 @@ LinkedIn and Instagram don't let a personal site pull posts automatically, so ad
 },
 ```
 
-The newest post becomes the banner at the top of the classic view and the news board in the 3D plaza. Posts from the last 45 days get a "New" badge.
+The newest post appears on the news board in the 3D plaza. Posts from the last 45 days get a "New" badge.
 
 ### Photos
 
@@ -89,17 +89,15 @@ The layout follows recruiter and ATS advice: A4, two pages, one column, real tex
 
 ## The classic view
 
-Built for recruiters who scan in seconds:
+A plain, one-column page that reads top to bottom, built for recruiters who scan in seconds:
 
-- **Light theme by default**: warm off-white page, white cards, near-black text and one blue accent. Light pages read better in bright offices (NN/g) and recruiters favour simple, high-contrast layouts (Ladders eye-tracking). The moon button switches to a dark theme, and the choice is remembered.
-- **Recruiter-first order**: hero → Why hire me + At a glance + recommendation + growth timeline → Projects → Hackathons → Experience → Certifications → Education → Skills → About → News → Contact.
-- **Natural portrait**: the real photo in a simple rounded frame with an "Open to work" label.
-- **Contact everywhere**: Email, Copy email, LinkedIn and Download CV in the hero, menu and contact section, plus a live Yangon time card.
-- **Certificate pictures**: the real certificates show on the cards, and clicking one opens it full size.
-- **Useful interactions**: skill chips filter the project list; project and hackathon tabs; stats count up; a soft light follows the cursor over cards; older certificates and education fold away behind "Show more".
-- **No decorative charts**: no skill-percentage bars or radar charts, because recruiters read them as made-up numbers.
-- **Phones**: a bottom tab bar, a swipeable growth timeline, and 40 px+ tap targets.
-- **Game mode entry points**: the menu button, the hero card and a floating "Game mode" button. The 3D code starts downloading when a visitor hovers or taps one of these (or quietly once the page is idle), so the game starts faster.
+- **Simple order**: intro (photo, role, one-line pitch, Email / CV / LinkedIn / GitHub) → 4 key facts → About (with the recommendation) → Projects → Experience (with Education) → Achievements (hackathons and certifications side by side) → Skills → Contact.
+- **Short menu**: About, Projects, Experience, Achievements, Contact, plus CV, theme and "3D version" buttons. On phones the menu scrolls sideways under the logo.
+- **Only the essentials on the page**: the 4 featured projects get cards; everything else is a one-line list. "Details" (or clicking a title) opens the full card, the same one the 3D world uses. Older items fold away behind "Show N more".
+- **Calm**: no tabs, filters, animated backgrounds, counters or cursor effects. Light theme by default, dark on request (remembered).
+- **Game mode entry points**: the "3D version" button in the menu and a link in the footer. The 3D code starts downloading when a visitor hovers or taps one of them.
+
+`profile.whyHire`, `atAGlance`, `milestones` and `services` are no longer shown anywhere (kept in `portfolio.js` in case you want them back). `news` still feeds the news board in the 3D world.
 
 ## Game mode
 
@@ -154,7 +152,6 @@ src/
   main.js               picks the view; game-mode loading screen
   data/portfolio.js     ALL the content
   ui/classic.js/.css    classic view (light/dark themes)
-  ui/interactive.js     copy email, clock, skill filter, count-up, cursor light
   ui/cards.js, modal.js detail cards shared by both views
   ui/hud.js, sfx.js     game HUD, quests, Byte, sounds
   world/World.js        the 3D island (Three.js)
