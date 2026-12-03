@@ -3,9 +3,9 @@
 The portfolio of **Mark** (full name Myo Set Paing, used on the CV), Junior ERP Support Specialist and IT graduate. It has two views built from the same data:
 
 - **Classic view** (the landing page): a fast, recruiter-friendly single page that scores 99–100 in Lighthouse and has a downloadable CV.
-- **Game mode**: an explorable 3D floating island, one click away. Every landmark is a project, certificate or chapter of the story.
+- **3D view**: a calm showcase of Mark's island, one click away. Four landmarks on one low-poly island stand for projects, career, achievements and contact.
 
-`?view=3d` links straight into the game. Browsers without WebGL 2 always get the classic view.
+`?view=3d` links straight to the island. Browsers without WebGL 2 always get the classic view.
 
 ---
 
@@ -17,7 +17,7 @@ npm run dev                      # http://localhost:5173 (development mode)
 npm run build && npm run preview # http://localhost:4173 (the real, production speed)
 ```
 
-> **Testing speed?** Use `npm run preview`, not `npm run dev`. Dev mode serves the 3D engine unbundled and unminified (about 5.9 MB), so game mode loads much more slowly there than it will for visitors (about 140 KB compressed).
+> **Testing speed?** Use `npm run preview`, not `npm run dev`. Dev mode serves the 3D engine unbundled and unminified, so the 3D view loads much more slowly there than it will for visitors (about 150 KB compressed).
 
 ## Edit your content
 
@@ -40,7 +40,7 @@ Almost everything lives in **one file: [`src/data/portfolio.js`](src/data/portfo
 | Hackathons, events and awards | `achievements` |
 | News posts | `news` |
 
-To add a project, certificate, hackathon or job, copy an existing block in the same list. The 3D world lays it out automatically. Set `featured: true` to put an item in the front row (keep it to the biggest few). Search the file for `TODO` to find optional facts still missing (availability, work authorisation, languages).
+To add a project, certificate, hackathon or job, copy an existing block in the same list. Set `featured: true` to put an item in the front row (keep it to the biggest few); the 3D view's cards show featured items first. Search the file for `TODO` to find optional facts still missing (availability, work authorisation, languages).
 
 **Only add what is true.** Leave a line out rather than guess.
 
@@ -59,7 +59,7 @@ LinkedIn and Instagram don't let a personal site pull posts automatically, so ad
 },
 ```
 
-The newest post appears on the news board in the 3D plaza. Posts from the last 45 days get a "New" badge.
+Posts from the last 45 days get a "New" badge.
 
 ### Photos
 
@@ -95,39 +95,26 @@ A plain, one-column page that reads top to bottom, built for recruiters who scan
 - **Short menu**: About, Projects, Experience, Achievements, Contact, plus CV, theme and "3D version" buttons. On phones the menu scrolls sideways under the logo.
 - **Only the essentials on the page**: the 4 featured projects get cards; everything else is a one-line list. "Details" (or clicking a title) opens the full card, the same one the 3D world uses. Older items fold away behind "Show N more".
 - **Calm**: no tabs, filters, animated backgrounds, counters or cursor effects. Light theme by default, dark on request (remembered).
-- **Game mode entry points**: the "3D version" button in the menu and a link in the footer. The 3D code starts downloading when a visitor hovers or taps one of them.
+- **3D view entry points**: the "3D version" button in the menu and a link in the footer. The 3D code starts downloading when a visitor hovers or taps one of them.
 
-`profile.whyHire`, `atAGlance`, `milestones` and `services` are no longer shown anywhere (kept in `portfolio.js` in case you want them back). `news` still feeds the news board in the 3D world.
+`profile.whyHire`, `atAGlance`, `milestones` and `services` are no longer shown anywhere (kept in `portfolio.js` in case you want them back). `news` is kept for a news list in the details pop-up.
 
-## Game mode
+## The 3D view
 
-Visitors land on a loading screen with real progress and control tips, then walk the island in third person (or first person with **V**).
+One isometric, low-poly island on a warm gradient, inspired by studio-style 3D landing pages. The big title sits on the left, numbered sections on the right.
 
-| Landmark | What's inside |
-| --- | --- |
-| **Project Workshop** | A glowing pedestal per project |
-| **Hall of Badges** | Floating medallions for certificates and awards |
-| **Timeline Trail** | Monoliths for each job and education step |
-| **Hackathon Arena** | Trophy boards, biggest wins in the front row |
-| **The Beacon** | About, skills (the orbiting crystals) and contact |
+| # | Landmark | What's there |
+| --- | --- | --- |
+| **01** | Project workshop (giant laptop on the roof) | Featured projects, then all of them |
+| **02** | Career office tower | Jobs and education |
+| **03** | Trophy podium and rocket, medals circling | Hackathons, events and certifications |
+| **04** | Lighthouse and mailbox | About, email, LinkedIn and the CV |
 
-Things to do:
+Picking a number (or scrolling, the arrow keys, or tapping a building) eases the camera to that part of the island. Each part has its own moment: code scrolls on the workshop laptop, signal rings pulse from the office antenna, the rocket launches and lands again, and a letter flies out of the lighthouse mailbox. A dashed callout points at it, and the card bottom-left lists what lives there; every item opens the same detail card as the classic view. Drag to turn the island. **Esc** or **Home** goes back to the whole island. The list button top-right switches to the classic view.
 
-- **Highlights tour**: an arrow and light pillar lead through the five areas.
-- **Byte, the guide drone**: explains each area the first time a visitor arrives.
-- **Explorer quests** (top right): seven goals that raise the visitor's rank from Visitor to Island Legend. Finishing all seven opens the contact card.
-- **Island Dash**: a race through 8 rings from the yellow flag. The best time is saved in the browser.
-- **Data shards**: 9 hidden collectibles, one at the top of a parkour route.
-- **News board** in the plaza, sound effects made in the browser (the speaker button mutes them), a jump pad, a clickable minimap and fast travel. Fall off and you respawn at the plaza.
+Also on the island: drifting clouds, seagulls, a plane towing a "Hello, I'm Mark" banner, a jumping fish and a bobbing boat. It rises and pops into place on load, leans gently toward the mouse, and buildings lift on hover. The moon/sun button switches **day and night** (glowing windows and lamps, stars and fireflies); it follows the visitor's clock until they pick one.
 
-### Controls
-
-- **WASD / arrows** walk, **Shift** sprint, **Space** jump
-- **Click** the world for mouse look (**Esc** releases it)
-- **V** first/third person, **scroll** zooms the camera
-- **E** opens what you're aiming at or standing next to (or just click glowing things)
-- **E** at the yellow flag starts the Island Dash
-- **Touch**: joystick bottom-left, drag to look, JUMP and camera buttons bottom-right, tap things to open them
+The island is built from simple shapes in [`src/island/scene.js`](src/island/scene.js) (no models to download). The page, sections and callouts are in [`src/island/Island.js`](src/island/Island.js) and [`island.css`](src/island/island.css). Section texts and items come from `portfolio.js`.
 
 ## Speed, accessibility and search
 
@@ -136,7 +123,7 @@ Lighthouse mobile (local production build): **99 performance, 100 accessibility,
 - The hero paints immediately, and fonts don't block it.
 - Photos are served as responsive WebP.
 - The 3D background (dark theme only) starts on the first interaction and is skipped on data-saver or slow connections.
-- The game code is lazy-loaded and split from the classic view.
+- The 3D code is lazy-loaded and split from the classic view.
 - Keyboard users get a "Skip to content" link, every button has a label, and reduced-motion users get no animations.
 - Search engines get a descriptive title and description, Open Graph tags, `robots.txt` and Person structured data.
 
@@ -149,12 +136,13 @@ public/
   media/                photos and screenshots (+ opt/ WebP copies)
   cv/                   generated CV (PDF + HTML source)
 src/
-  main.js               picks the view; game-mode loading screen
+  main.js               picks the view
   data/portfolio.js     ALL the content
   ui/classic.js/.css    classic view (light/dark themes)
   ui/cards.js, modal.js detail cards shared by both views
-  ui/hud.js, sfx.js     game HUD, quests, Byte, sounds
-  world/World.js        the 3D island (Three.js)
+  island/Island.js      the 3D view: title, sections, callouts, camera
+  island/scene.js       the island diorama (Three.js)
+  island/island.css     3D view styles
 scripts/
   build_cv.mjs          builds the CV from portfolio.js
   optimize_media.py     makes WebP photo sizes
@@ -166,4 +154,4 @@ Vercel works with no config and builds a preview for every pull request. `netlif
 
 ## Tech
 
-Three.js and Vite, plain JavaScript, no framework. All 3D text is drawn on canvas at runtime, so there are no models or fonts to download. Quality drops automatically on phones and slow GPUs, and rendering pauses when the tab is hidden.
+Three.js and Vite, plain JavaScript, no framework. The island and its signs are made at runtime, so there are no models to download. Rendering pauses when the tab is hidden, and reduced-motion visitors get a still island.
