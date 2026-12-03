@@ -102,7 +102,7 @@ export function renderClassic(root, { canExplore, onExplore }) {
       <div class="c-tools">
         ${l.resume ? `<a class="c-btn c-btn-sm" href="${esc(l.resume)}" download>${ICONS.doc}<span>CV</span></a>` : ''}
         <button class="c-icon" type="button" data-theme-toggle aria-label="Switch theme" title="Switch theme">${ICONS.moon}${ICONS.sun}</button>
-        ${canExplore ? `<button class="c-btn c-btn-sm" type="button" data-explore title="Explore this portfolio as a 3D game">${ICONS.cube}<span>3D version</span></button>` : ''}
+        ${canExplore ? `<button class="c-btn c-btn-sm" type="button" data-explore title="See this portfolio as a 3D island">${ICONS.cube}<span>3D version</span></button>` : ''}
       </div>
     </div>
   </header>
@@ -176,10 +176,10 @@ export function renderClassic(root, { canExplore, onExplore }) {
 
   <footer class="c-foot">
     <span>© ${new Date().getFullYear()} ${esc(profile.name)}</span>
-    ${canExplore ? `<button type="button" class="c-link" data-explore>${ICONS.cube}Explore this portfolio as a 3D game</button>` : ''}
+    ${canExplore ? `<button type="button" class="c-link" data-explore>${ICONS.cube}See this portfolio as a 3D island</button>` : ''}
   </footer>`;
 
-  // details pop-up (same cards as the 3D world)
+  // details pop-up (same cards as the 3D island)
   const modal = createModal();
   root.addEventListener('click', (e) => {
     const t = e.target.closest('[data-open]');
@@ -188,15 +188,14 @@ export function renderClassic(root, { canExplore, onExplore }) {
     modal.show(sec, Number(i));
   });
 
-  // game mode: switch view, and fetch the 3D code early when a visitor shows interest
+  // 3D view: switch view, and fetch the 3D code early when a visitor shows interest
   root.querySelectorAll('[data-explore]').forEach((b) => b.addEventListener('click', onExplore));
   if (canExplore) {
     let warmed = false;
     const warm = () => {
       if (warmed) return;
       warmed = true;
-      import('../world/World.js').catch(() => {});
-      import('./hud.js').catch(() => {});
+      import('../island/Island.js').catch(() => {});
     };
     root.querySelectorAll('[data-explore]').forEach((b) => ['pointerenter', 'focus', 'touchstart'].forEach((ev) => b.addEventListener(ev, warm, { once: true, passive: true })));
   }
