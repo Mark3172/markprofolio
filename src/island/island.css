@@ -162,3 +162,30 @@ html:has(body.island-mode) { background: #fbe7d8; }
 @media (prefers-reduced-motion: reduce) {
   .isl-stage, .isl-card, .isl-steps .num, .isl-steps .lbl, .isl-callout, .isl-dot, .isl-lines path, .isl-scroll .wheel { animation: none; transition: none; }
 }
+
+/* =====================================================================
+ *  NIGHT: deep blue sky, stars, light text. Fades in over about a second.
+ * ===================================================================== */
+.isl::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1.2s ease;
+  background: radial-gradient(55% 50% at 52% 58%, rgba(120, 110, 255, 0.22), transparent 70%), linear-gradient(180deg, #0f1330 0%, #1c1f4a 45%, #33285a 75%, #4a3160 100%); }
+.isl.night::before { opacity: 1; }
+.isl-sky { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1.4s ease; }
+.isl.night .isl-sky { opacity: 1; }
+.isl-sky i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; box-shadow: 0 0 6px rgba(255, 255, 255, 0.8); animation: isl-twinkle 3.2s ease-in-out infinite; }
+@keyframes isl-twinkle { 50% { opacity: 0.25; } }
+.isl-word, .isl-hero h1, .isl-card, .isl-round, .isl-steps .num, .isl-lines path, .isl-dot { transition-property: color, background-color, border-color, -webkit-text-stroke-color, stroke, opacity, transform; }
+.isl.night { --ink: #f4efe9; --ink-2: #d6d2e8; --muted: #a9a4c8; --faint: rgba(255, 255, 255, 0.18); }
+.isl.night .isl-word { -webkit-text-stroke-color: rgba(190, 180, 255, 0.16); }
+.isl.night .isl-steps .num { -webkit-text-stroke-color: rgba(220, 210, 255, 0.35); }
+.isl.night .isl-steps button.on .num, .isl.night .isl-steps button:hover .num { -webkit-text-stroke-color: var(--ink); }
+.isl.night .isl-card { background: rgba(28, 30, 70, 0.55); border-color: rgba(255, 255, 255, 0.12); box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.7); }
+.isl.night .isl-item:hover { background: rgba(255, 255, 255, 0.08); }
+.isl.night .isl-pill { background: #f4efe9; color: #15120f; }
+.isl.night .isl-round:hover, .isl.night .isl-scroll:hover svg, .isl.night .isl-callout .isl-round.big:hover { color: #15120f; }
+.isl.night .isl-callout .isl-round.big { background: rgba(28, 30, 70, 0.4); }
+.isl.night .isl-dot { box-shadow: 0 0 0 4px rgba(20, 22, 60, 0.55); }
+.isl.night .isl-dot::after { background: #1c1f4a; }
+.isl.night .isl-steps .lbl, .isl.night .cl-label { text-shadow: 0 0 10px #1c1f4a, 0 0 4px #1c1f4a; }
+.isl [data-night] .i-sun, .isl.night [data-night] .i-moon { display: none; }
+.isl.night [data-night] .i-sun { display: block; }
+@media (prefers-reduced-motion: reduce) { .isl-sky i { animation: none; } }

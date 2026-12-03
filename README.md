@@ -110,7 +110,9 @@ One isometric, low-poly island on a warm gradient, inspired by studio-style 3D l
 | **03** | Trophy podium and rocket, medals circling | Hackathons, events and certifications |
 | **04** | Lighthouse and mailbox | About, email, LinkedIn and the CV |
 
-Picking a number (or scrolling, the arrow keys, or tapping a building) eases the camera to that part of the island. A dashed callout points at it, and the card bottom-left lists what lives there; every item opens the same detail card as the classic view. Drag to turn the island. **Esc** or **Home** goes back to the whole island. The list button top-right switches to the classic view.
+Picking a number (or scrolling, the arrow keys, or tapping a building) eases the camera to that part of the island. Each part has its own moment: code scrolls on the workshop laptop, signal rings pulse from the office antenna, the rocket launches and lands again, and a letter flies out of the lighthouse mailbox. A dashed callout points at it, and the card bottom-left lists what lives there; every item opens the same detail card as the classic view. Drag to turn the island. **Esc** or **Home** goes back to the whole island. The list button top-right switches to the classic view.
+
+Also on the island: drifting clouds, seagulls, a plane towing a "Hello, I'm Mark" banner, a jumping fish and a bobbing boat. It rises and pops into place on load, leans gently toward the mouse, and buildings lift on hover. The moon/sun button switches **day and night** (glowing windows and lamps, stars and fireflies); it follows the visitor's clock until they pick one.
 
 The island is built from simple shapes in [`src/island/scene.js`](src/island/scene.js) (no models to download). The page, sections and callouts are in [`src/island/Island.js`](src/island/Island.js) and [`island.css`](src/island/island.css). Section texts and items come from `portfolio.js`.
 

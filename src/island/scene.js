@@ -104,7 +104,11 @@ function lamp(p, x, z) {
   cyl(p, 0.04, 0.05, 1.3, '#6c5f73', x, 0, z, 8);
   rbox(p, 0.34, 0.07, 0.12, '#6c5f73', x + 0.12, 1.3, z, 0.03);
   add(p, new THREE.SphereGeometry(0.06, 10, 8), mat('#fff3c4', { emissive: '#ffd77a', emissiveIntensity: 1.2 }), x + 0.24, 1.27, z, { shadow: false });
+  return new THREE.Vector3(x + 0.24, 1.2, z);
 }
+const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
+const easeOutBack = (x) => 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 function chair(p, x, z, rot = 0) {
   const g = new THREE.Group();
@@ -167,6 +171,7 @@ function workshop() {
     }
     c.globalAlpha = 1;
   });
+  code.wrapT = THREE.RepeatWrapping;
   const scr = add(screen, new THREE.PlaneGeometry(1.32, 0.82), new THREE.MeshBasicMaterial({ map: code, toneMapped: false }), 0, 0.5, 0.045, { shadow: false });
   scr.receiveShadow = false;
   // striped awning over the door side, with the sign on top
@@ -185,7 +190,10 @@ function workshop() {
   chair(g, -0.5, 1.05, Math.PI / 2);
   chair(g, 0.2, 1.05, -Math.PI / 2);
   lamp(g, 1.35, -1.25);
-  return { group: g, top: new THREE.Vector3(-0.3, 3.1, -0.3), base: new THREE.Vector3(1.2, 0.2, 1.2), anim: (t) => { scr.material.color.setScalar(0.92 + Math.sin(t * 2) * 0.08); } };
+  return { group: g, top: new THREE.Vector3(-0.3, 3.1, -0.3), base: new THREE.Vector3(1.2, 0.2, 1.2), anim: (t, dt, st) => {
+    scr.material.color.setScalar(0.92 + Math.sin(t * 2) * 0.08);
+    code.offset.y -= dt * (st.active ? 0.45 : 0.04);
+  } };
 }
 
 /* ---------- 02 Career: the office tower ---------- */
@@ -211,6 +219,12 @@ function office() {
   cyl(g, 0.05, 0.07, 0.35, '#9aa3b5', 0.3, y, 0.3, 8);
   cyl(g, 0.02, 0.03, 1.1, '#9aa3b5', -0.45, y, -0.45, 6);
   const blink = add(g, new THREE.SphereGeometry(0.07, 10, 8), mat(C.red, { emissive: C.red, emissiveIntensity: 1 }), -0.45, y + 1.12, -0.45, { shadow: false });
+  const rings = [0, 1, 2].map(() => {
+    const m = add(g, new THREE.TorusGeometry(0.3, 0.025, 6, 40), new THREE.MeshBasicMaterial({ color: '#4f8bff', transparent: true, opacity: 0, depthWrite: false }), -0.45, y + 1.12, -0.45, { shadow: false });
+    m.rotation.x = Math.PI / 2;
+    return m;
+  });
+  const dishBase = dish.rotation.y;
   // entrance canopy + sign
   rbox(g, 0.9, 0.06, 0.4, C.blue, 0.4, 0.95, 1.2, 0.02);
   rbox(g, 0.55, 0.8, 0.04, '#6a4a3a', 0.4, 0.14, 1.07, 0.02);
@@ -221,7 +235,16 @@ function office() {
   rbox(g, 0.06, 0.24, 0.2, C.woodDark, 0.85, 0.14, -0.6, 0.02);
   rbox(g, 0.06, 0.24, 0.2, C.woodDark, 1.45, 0.14, -0.6, 0.02);
   for (const [bx, bz] of [[-1.15, 1.15], [1.2, 0.3]]) add(g, new THREE.IcosahedronGeometry(0.28, 0), mat(C.leafDark, { flatShading: true }), bx, 0.38, bz);
-  return { group: g, top: new THREE.Vector3(0, y + 1.2, 0), base: new THREE.Vector3(0.6, 0.2, 1.4), anim: (t) => { blink.material.emissiveIntensity = Math.sin(t * 3) > 0 ? 1.4 : 0.1; } };
+  return { group: g, top: new THREE.Vector3(0, y + 1.2, 0), base: new THREE.Vector3(0.6, 0.2, 1.4), anim: (t, dt, st) => {
+    blink.material.emissiveIntensity = Math.sin(t * (st.active ? 8 : 3)) > 0 ? 1.6 : 0.1;
+    dish.rotation.y = dishBase + Math.sin(t * 0.5) * 0.6;
+    rings.forEach((r, i) => {
+      const p = (t * 0.7 + i / 3) % 1;
+      r.scale.setScalar(0.4 + p * 5);
+      const want = st.active ? (1 - p) * 0.85 : 0;
+      r.material.opacity += (want - r.material.opacity) * Math.min(1, dt * 6);
+    });
+  } };
 }
 
 /* ---------- 03 Achievements: podium, trophy, rocket ---------- */
@@ -286,16 +309,44 @@ function trophies() {
   }
   const flame = add(r, new THREE.ConeGeometry(0.12, 0.3, 10), new THREE.MeshBasicMaterial({ color: '#ffb547', transparent: true, opacity: 0.85 }), 0, 0.02, 0, { shadow: false });
   flame.rotation.x = Math.PI;
+  const smokeM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, transparent: true, opacity: 0, depthWrite: false });
+  const puffs = Array.from({ length: 8 }, (_, i) => {
+    const m = add(g, new THREE.IcosahedronGeometry(0.22, 0), smokeM.clone(), 1.15, 0.3, -0.95, { shadow: false });
+    m.userData.a = (i / 8) * Math.PI * 2;
+    return m;
+  });
+  let was = false;
+  let launch = -1;
   return {
     group: g,
     top: new THREE.Vector3(0.05, 2.9, -0.05),
     base: new THREE.Vector3(1.3, 0.2, 1.3),
-    anim: (t) => {
-      ring.rotation.y = t * 0.35;
+    anim: (t, dt, st) => {
+      ring.rotation.y = t * (st.active ? 0.9 : 0.35);
       medals.forEach((m, i) => { m.rotation.y = -t * 0.35 + Math.sin(t + i) * 0.4; m.position.y = Math.sin(t * 1.4 + i * 1.3) * 0.1; });
       star.rotation.y = t * 1.2;
-      flame.scale.y = 0.8 + Math.sin(t * 18) * 0.2;
-      r.position.y = 0.14 + Math.max(0, Math.sin(t * 0.8)) * 0.04;
+      if (st.active && !was && launch < 0) launch = t + 1.1; // lift off once the camera arrives
+      was = st.active;
+      const lt = launch < 0 ? -1 : t - launch;
+      let ry = 0.14;
+      let fl = 0.8 + Math.sin(t * 18) * 0.2;
+      let shake = 0;
+      if (lt >= -0.9 && lt < 0) { shake = 0.025; fl = 1.4 + Math.sin(t * 30) * 0.3; }
+      else if (lt >= 0 && lt < 3) { ry = 0.14 + 1.9 * lt * lt; fl = 2.6 + Math.sin(t * 30) * 0.5; }
+      else if (lt >= 3 && lt < 4.6) { const p = (lt - 3) / 1.6; ry = 0.14 + (1 - easeOutCubic(p)) * 7; fl = 1.6 - p; }
+      else if (lt >= 4.6) launch = -1;
+      r.position.set(1.15 + (Math.random() - 0.5) * shake, ry, -0.95 + (Math.random() - 0.5) * shake);
+      flame.scale.set(1 + (fl - 1) * 0.4, fl, 1 + (fl - 1) * 0.4);
+      const smoking = lt >= -0.9 && lt < 2.6;
+      puffs.forEach((m, i) => {
+        const p = (t * 1.3 + i / puffs.length) % 1;
+        const a = m.userData.a;
+        m.position.set(1.15 + Math.cos(a) * p * 1.1, 0.25 + p * 0.45, -0.95 + Math.sin(a) * p * 1.1);
+        m.scale.setScalar(0.4 + p * 1.4);
+        const want = smoking ? (1 - p) * 0.85 : 0;
+        m.material.opacity += (want - m.material.opacity) * Math.min(1, dt * 8);
+        m.visible = m.material.opacity > 0.01;
+      });
     },
   };
 }
@@ -348,11 +399,31 @@ function lighthouse() {
   rbox(mb, 0.07, 0.6, 0.07, C.woodDark, 0, 0, 0, 0.02);
   rbox(mb, 0.24, 0.24, 0.42, C.blue, 0, 0.6, 0, 0.1);
   const flag = rbox(mb, 0.03, 0.22, 0.06, C.red, 0.14, 0.72, 0.1, 0.01);
+  const letter = new THREE.Group();
+  g.add(letter);
+  rbox(letter, 0.34, 0.03, 0.24, '#ffffff', 0, 0, 0, 0.01);
+  const seal = add(letter, new THREE.CylinderGeometry(0.04, 0.04, 0.02, 10), mat(C.red), 0, 0.03, 0, { shadow: false });
+  seal.castShadow = false;
+  letter.visible = false;
+  let beamSpin = 0;
   return {
     group: g,
     top: new THREE.Vector3(0, top + 1.05, 0),
     base: new THREE.Vector3(1.2, 0.2, 1.1),
-    anim: (t) => { beam.rotation.y = t * 0.6; flag.rotation.x = Math.sin(t * 2) > 0.6 ? -0.5 : 0; },
+    anim: (t, dt, st) => {
+      beamSpin += dt * (st.active ? 1.6 : 0.6);
+      beam.rotation.y = beamSpin;
+      beamM.opacity += ((0.16 + st.night * 0.22 + (st.active ? 0.14 : 0)) - beamM.opacity) * Math.min(1, dt * 4);
+      flag.rotation.x += ((st.active ? -1.3 : 0) - flag.rotation.x) * Math.min(1, dt * 6);
+      // a letter flies up out of the mailbox, again and again, while this part is open
+      const p = (t % 2.6) / 2.6;
+      letter.visible = st.active;
+      if (st.active) {
+        letter.position.set(1.15 + p * 1.6, 0.95 + Math.sin(p * Math.PI) * 1.6 + p * 1.2, 0.75 + p * 1.6);
+        letter.rotation.set(Math.sin(t * 6) * 0.3, p * 4, Math.cos(t * 5) * 0.3);
+        letter.scale.setScalar(p < 0.85 ? 1 : (1 - p) / 0.15);
+      }
+    },
   };
 }
 
@@ -433,13 +504,14 @@ export function buildIsland() {
   });
 
   // palms, lamps, rocks
-  palm(root, 4.2, -0.9, 1, 0.35, 0.3);
-  palm(root, 4.3, 1.0, 0.85, 0.3, -1.2);
-  palm(root, -4.25, 0.9, 1.05, 0.3, 2.6);
-  palm(root, -0.9, -4.3, 0.85, 0.25, 1.9);
-  palm(root, 4.4, 4.0, 0.8, 0.4, -0.6);
-  lamp(root, 0.75, 1.5);
-  lamp(root, -1.5, -0.75);
+  const palms = [
+    palm(root, 4.2, -0.9, 1, 0.35, 0.3),
+    palm(root, 4.3, 1.0, 0.85, 0.3, -1.2),
+    palm(root, -4.25, 0.9, 1.05, 0.3, 2.6),
+    palm(root, -0.9, -4.3, 0.85, 0.25, 1.9),
+    palm(root, 4.4, 4.0, 0.8, 0.4, -0.6),
+  ];
+  const lampSpots = [lamp(root, 0.75, 1.5), lamp(root, -1.5, -0.75)];
   for (const [x, z, s] of [[5.7, 2.4, 0.35], [-2.3, 6.0, 0.3], [6.0, -3.3, 0.28], [-5.9, -1.8, 0.32]]) add(root, new THREE.DodecahedronGeometry(s, 0), mat('#b9b2a8', { flatShading: true }), x, -0.7, z);
 
   // jetty with a small boat
@@ -471,11 +543,128 @@ export function buildIsland() {
     return { ...b, r: 5.5 + i * 1.3, h: 5.8 + i * 0.9, s: 0.25 + i * 0.05, o: i * 2.1 };
   });
 
-  const update = (t, still) => {
-    if (still) return;
+  /* ---- drifting clouds (they cast soft shadows on the island) ---- */
+  const cloudM = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff1e6', emissiveIntensity: 0.35, roughness: 1, transparent: true, opacity: 0.92 });
+  const clouds = [0, 1, 2, 3].map((i) => {
+    const c = new THREE.Group();
+    const n = 3 + (i % 2);
+    for (let k = 0; k < n; k++) {
+      const m = add(c, new THREE.SphereGeometry(0.5 + ((k * 7 + i) % 3) * 0.16, 16, 10), cloudM, k * 0.6 - n * 0.3, ((k + i) % 2) * 0.2, ((k * 5 + i) % 3) * 0.25 - 0.25);
+      m.receiveShadow = false;
+    }
+    c.scale.set(1.2, 0.7, 1);
+    root.add(c);
+    return { c, a: Math.PI * 1.25 + (i - 1.5) * 0.75, r: 8.4 + (i % 2) * 1.2, h: 6.4 + (i % 3) * 0.6, s: 0.12 + i * 0.03 };
+  });
+
+  /* ---- a little plane towing a banner ---- */
+  const plane = new THREE.Group();
+  root.add(plane);
+  add(plane, new THREE.CapsuleGeometry(0.16, 0.7, 4, 10), mat(C.red), 0, 0, 0).rotation.z = Math.PI / 2;
+  rbox(plane, 0.3, 0.04, 1.5, C.white, 0.05, 0.02, 0, 0.02);
+  rbox(plane, 0.18, 0.03, 0.6, C.white, -0.5, 0.06, 0, 0.01);
+  rbox(plane, 0.18, 0.28, 0.03, C.red, -0.52, 0.06, 0, 0.01);
+  const prop = rbox(plane, 0.03, 0.5, 0.06, C.navy, 0.56, -0.25, 0, 0.01);
+  const bannerTex = canvasTex(1024, 192, (c, w, h) => {
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = C.blue;
+    c.fillRect(0, 0, 18, h);
+    c.fillStyle = '#15120f';
+    c.font = `700 ${Math.round(h * 0.5)}px "Space Grotesk", system-ui, sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText("HELLO, I'M MARK", w / 2, h / 2 + 6);
+  });
+  const banner = add(root, new THREE.PlaneGeometry(4.2, 0.8, 12, 1), new THREE.MeshStandardMaterial({ map: bannerTex, side: THREE.DoubleSide, roughness: 0.8 }), 0, 0, 0);
+  const bannerPos = banner.geometry.attributes.position;
+  const bannerX = Float32Array.from({ length: bannerPos.count }, (_, i) => bannerPos.getX(i));
+
+  /* ---- a fish that jumps out of the water now and then ---- */
+  const fish = new THREE.Group();
+  root.add(fish);
+  const fb = add(fish, new THREE.SphereGeometry(0.2, 10, 8), mat('#ff8a3d'), 0, 0, 0);
+  fb.scale.set(1.6, 0.8, 0.6);
+  const tail = add(fish, new THREE.ConeGeometry(0.16, 0.26, 4), mat('#ff8a3d'), -0.38, 0, 0);
+  tail.rotation.z = Math.PI / 2;
+  const splash = add(root, new THREE.TorusGeometry(0.3, 0.035, 6, 24), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }), 0, -0.48, 0, { shadow: false });
+  splash.rotation.x = Math.PI / 2;
+  fish.visible = false;
+
+  /* ---- night: fireflies, glowing windows and lamps ---- */
+  const dot = canvasTex(64, 64, (c) => {
+    const g2 = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g2.addColorStop(0, 'rgba(255,255,255,1)');
+    g2.addColorStop(0.35, 'rgba(255,240,170,0.8)');
+    g2.addColorStop(1, 'rgba(255,220,120,0)');
+    c.fillStyle = g2;
+    c.fillRect(0, 0, 64, 64);
+  });
+  const FLIES = 40;
+  const flyGeo = new THREE.BufferGeometry();
+  const flyPos = new Float32Array(FLIES * 3);
+  const flySeed = Array.from({ length: FLIES }, (_, i) => [Math.cos(i * 2.39) * (1 + (i % 9) * 0.5), 0.4 + (i % 5) * 0.35, Math.sin(i * 2.39) * (1 + (i % 9) * 0.5), i * 0.7]);
+  flyGeo.setAttribute('position', new THREE.BufferAttribute(flyPos, 3));
+  const flies = new THREE.Points(flyGeo, new THREE.PointsMaterial({ size: 9, sizeAttenuation: false, map: dot, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: '#ffe48a' }));
+  root.add(flies);
+  const glass = mat(C.glass, { roughness: 0.25, metalness: 0.2 });
+  glass.emissive.set('#ffc46b');
+  const bulbs = [mat('#fff3c4', { emissive: '#ffd77a', emissiveIntensity: 1.2 }), mat('#fff3c4', { emissive: '#ffd36b', emissiveIntensity: 1.3, roughness: 0.3 })];
+  const glows = [...lampSpots, new THREE.Vector3(-2.55, 3.6, 2.55), new THREE.Vector3(2.0, 1.4, -1.6)].map((v) => {
+    const l = new THREE.PointLight('#ffc56b', 0, 5, 2);
+    l.position.copy(v);
+    root.add(l);
+    return l;
+  });
+
+  /* ---- intro: the island rises and everything pops up in turn ---- */
+  const pops = [
+    ...landmarks.map((lm, i) => [lm.group, 0.55 + i * 0.16]),
+    ...palms.map((p, i) => [p, 1.15 + i * 0.07]),
+    [logo, 1.5], [boat, 1.3], [plane, 1.8], ...clouds.map((c, i) => [c.c, 1.4 + i * 0.1]),
+  ].map(([o, d]) => ({ o, d, s: o.scale.clone() }));
+  const lift = landmarks.map(() => 0);
+  let introDone = false;
+
+  const update = (t, still, st = {}) => {
+    const dt = st.dt ?? 0.016;
+    const night = st.night ?? 0;
+    // night lighting (works even with reduced motion)
+    glass.emissiveIntensity = night * 0.95;
+    bulbs[0].emissiveIntensity = 0.6 + night * 2.6;
+    bulbs[1].emissiveIntensity = 0.8 + night * 2.4;
+    glows.forEach((l) => { l.intensity = night * 9; });
+    flies.material.opacity = night;
+    flies.visible = night > 0.02;
+    cloudM.color.setScalar(1 - night * 0.55);
+    cloudM.emissiveIntensity = 0.35 * (1 - night);
+    water.material.color.setHSL(0.52 + night * 0.08, 0.55 - night * 0.15, 0.6 - night * 0.28 + (still ? 0 : Math.sin(t * 0.6) * 0.012));
+
+    // intro
+    if (!introDone) {
+      const q = still ? 1 : clamp01(t / 0.9);
+      root.position.y = -4 * (1 - easeOutCubic(q));
+      let all = q >= 1;
+      for (const p of pops) {
+        const k = still ? 1 : clamp01((t - p.d) / 0.55);
+        if (k < 1) all = false;
+        p.o.scale.copy(p.s).multiplyScalar(Math.max(0.0001, easeOutBack(k)));
+      }
+      introDone = all;
+    }
+    // hovered landmark lifts a little
+    landmarks.forEach((lm, i) => {
+      lift[i] += ((st.hover === i ? 0.22 : 0) - lift[i]) * Math.min(1, dt * 10);
+      lm.group.position.y = lift[i];
+    });
+    if (still) {
+      landmarks.forEach((lm, i) => lm.anim(0, 0, { ...st, active: st.active === i, night }));
+      return;
+    }
+
     logo.rotation.y = t * 0.5;
     logo.position.y = 1.05 + Math.sin(t * 1.6) * 0.06;
-    landmarks.forEach((lm) => lm.anim(t));
+    landmarks.forEach((lm, i) => lm.anim(t, dt, { active: st.active === i, night }));
     boat.position.y = -0.55 + Math.sin(t * 1.3) * 0.03;
     boat.rotation.z = Math.sin(t * 1.1) * 0.05;
     waves.forEach((w, i) => { w.scale.x = 0.7 + Math.sin(t * 1.5 + i) * 0.3; });
@@ -485,7 +674,50 @@ export function buildIsland() {
       b.g.rotation.y = -a - Math.PI / 2;
       b.wings.forEach(([p, s]) => { p.rotation.x = s * Math.sin(t * 6 + b.o) * 0.45; });
     });
-    water.material.color.setHSL(0.51, 0.55, 0.6 + Math.sin(t * 0.6) * 0.012);
+    clouds.forEach((c) => {
+      const a = c.a + Math.sin(t * c.s + c.a) * 0.35;
+      c.c.position.set(Math.cos(a) * c.r, c.h + Math.sin(t * 0.4 + c.a) * 0.15, Math.sin(a) * c.r);
+      c.c.rotation.y = -a;
+    });
+    // plane circles high above, the banner waves behind it
+    const pa = t * 0.16 + 2;
+    const PR = 10.5;
+    const PH = 6.2 + Math.sin(t * 0.5) * 0.3;
+    plane.position.set(Math.cos(pa) * PR, PH, Math.sin(pa) * PR);
+    plane.rotation.set(0.25, -pa - Math.PI / 2, 0);
+    prop.rotation.x = t * 40;
+    const ba = pa - 0.31;
+    banner.position.set(Math.cos(ba) * PR, PH, Math.sin(ba) * PR);
+    banner.rotation.set(0, -ba - Math.PI / 2, 0);
+    for (let i = 0; i < bannerPos.count; i++) bannerPos.setZ(i, Math.sin(bannerX[i] * 2.2 + t * 7) * 0.1 * (2.1 - bannerX[i]) / 4.2);
+    bannerPos.needsUpdate = true;
+    // fish jump every 5.5 s at a new spot on the water
+    const cyc = t / 5.5;
+    const fp = (cyc % 1) * 5.5 / 1.1;
+    const fa = Math.floor(cyc) * 2.4 + 0.7;
+    const fr = 6.4;
+    if (fp < 1) {
+      fish.visible = true;
+      const dir = new THREE.Vector3(-Math.sin(fa), 0, Math.cos(fa));
+      fish.position.set(Math.cos(fa) * fr + dir.x * (fp - 0.5) * 1.4, -0.45 + Math.sin(fp * Math.PI) * 1.3, Math.sin(fa) * fr + dir.z * (fp - 0.5) * 1.4);
+      fish.rotation.set(0, -fa - Math.PI / 2, Math.cos(fp * Math.PI) * 0.9);
+      tail.rotation.y = Math.sin(t * 25) * 0.4;
+    } else fish.visible = false;
+    const sp = fp - 0.92;
+    if (sp > 0 && sp < 0.6) {
+      splash.position.set(Math.cos(fa) * fr + -Math.sin(fa) * 0.6, -0.48, Math.sin(fa) * fr + Math.cos(fa) * 0.6);
+      splash.scale.setScalar(0.5 + sp * 3);
+      splash.material.opacity = (0.6 - sp) * 1.4;
+    } else splash.material.opacity = 0;
+    // fireflies drift around at night
+    if (flies.visible) {
+      flySeed.forEach(([x, y, z, o], i) => {
+        flyPos[i * 3] = x + Math.sin(t * 0.7 + o) * 0.5;
+        flyPos[i * 3 + 1] = y + Math.sin(t * 1.3 + o * 2) * 0.25;
+        flyPos[i * 3 + 2] = z + Math.cos(t * 0.6 + o) * 0.5;
+      });
+      flyGeo.attributes.position.needsUpdate = true;
+    }
   };
   update(0, false);
   return { root, landmarks, update };

@@ -20,6 +20,8 @@ const ICON = {
   cup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0V4ZM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/></svg>',
   wave: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12m0-6.5a1.5 1.5 0 0 1 3 0V12m0-4.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L3.6 15a1.5 1.5 0 0 1 2.5-1.7L8 15"/></svg>',
   mouse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="7" y="3.5" width="10" height="17" rx="5"/><path class="wheel" d="M12 7.5v3" stroke-linecap="round"/></svg>',
+  moon: '<svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 13.5A8 8 0 1 1 10.5 4a6.5 6.5 0 0 0 9.5 9.5Z"/></svg>',
+  sun: '<svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
 };
 
@@ -69,6 +71,7 @@ export function createIsland(root, { onClassic }) {
   const el = document.createElement('div');
   el.className = 'isl';
   el.innerHTML = `
+    <div class="isl-sky" aria-hidden="true">${Array.from({ length: 70 }, (_, i) => `<i style="left:${(i * 37.3) % 100}%;top:${(i * 53.7) % 62}%;animation-delay:${(i % 7) * 0.45}s;--s:${1 + (i % 3)}px"></i>`).join('')}</div>
     <div class="isl-word" aria-hidden="true">Island</div>
     <div class="isl-stage" aria-hidden="true"></div>
     <svg class="isl-lines" aria-hidden="true"><path class="l-call"/><path class="l-card"/></svg>
@@ -78,6 +81,7 @@ export function createIsland(root, { onClassic }) {
     <header class="isl-top">
       <a class="isl-brand" href="./" data-classic><img src="${import.meta.env.BASE_URL}logo.svg" alt="" width="34" height="34"><span>${esc(profile.name)}</span></a>
       <div class="isl-tools">
+        <button class="isl-round" type="button" data-night aria-pressed="false" aria-label="Night mode" title="Day / night">${ICON.moon}${ICON.sun}</button>
         <a class="isl-round" href="mailto:${esc(profile.links.email || '')}" aria-label="Email ${esc(profile.name)}" title="Email me">${ICON.mail}</a>
         <button class="isl-round" type="button" data-classic aria-label="Switch to the classic view" title="Classic view">${ICON.list}</button>
       </div>
@@ -125,7 +129,8 @@ export function createIsland(root, { onClassic }) {
   stage.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight('#fff4e8', '#e9a77d', 1.7));
+  const hemi = new THREE.HemisphereLight('#fff4e8', '#e9a77d', 1.7);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff6ea', 2.4);
   sun.position.set(-6, 14, 9);
   sun.castShadow = true;
@@ -138,7 +143,32 @@ export function createIsland(root, { onClassic }) {
   const island = buildIsland();
   const holder = new THREE.Group(); // spins with drag
   holder.add(island.root);
-  scene.add(holder);
+  const tiltG = new THREE.Group(); // leans gently toward the mouse
+  tiltG.add(holder);
+  scene.add(tiltG);
+  const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
+  let hoverIdx = -1;
+
+  // day / night: follows the visitor's clock until they pick one
+  let nightOn = false;
+  try {
+    const saved = localStorage.getItem('island-night');
+    const h = new Date().getHours();
+    nightOn = saved ? saved === '1' : h >= 19 || h < 6;
+  } catch {}
+  let nightF = nightOn ? 1 : 0;
+  const nightBtn = $('[data-night]');
+  const DAY = { sky: new THREE.Color('#fff4e8'), ground: new THREE.Color('#e9a77d'), sun: new THREE.Color('#fff6ea') };
+  const NIGHT = { sky: new THREE.Color('#7d8cff'), ground: new THREE.Color('#2b2350'), sun: new THREE.Color('#9fb0ff') };
+  function setNight(on, save) {
+    nightOn = on;
+    el.classList.toggle('night', on);
+    nightBtn.setAttribute('aria-pressed', String(on));
+    nightBtn.setAttribute('aria-label', on ? 'Day mode' : 'Night mode');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', on ? '#1a1d3f' : '#f9dcc4');
+    if (save) try { localStorage.setItem('island-night', on ? '1' : '0'); } catch {}
+  }
+  setNight(nightOn, false);
 
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   const DIR = new THREE.Vector3(1, 0.86, 1).normalize();
@@ -287,8 +317,12 @@ export function createIsland(root, { onClassic }) {
 
   /* ---------- input ---------- */
   el.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-step],[data-go],[data-next],[data-open],[data-classic]');
+    const t = e.target.closest('[data-step],[data-go],[data-next],[data-open],[data-classic],[data-night]');
     if (!t) return;
+    if (t.dataset.night !== undefined) {
+      setNight(!nightOn, true);
+      return;
+    }
     if (t.dataset.classic !== undefined) {
       e.preventDefault();
       onClassic();
@@ -334,7 +368,10 @@ export function createIsland(root, { onClassic }) {
   });
   stage.addEventListener('pointermove', (e) => {
     if (!drag) {
-      el.classList.toggle('hovering', pick(e) >= 0);
+      hoverIdx = e.pointerType === 'mouse' ? pick(e) : -1;
+      el.classList.toggle('hovering', hoverIdx >= 0);
+      tilt.tx = (e.clientX / W) * 2 - 1;
+      tilt.ty = (e.clientY / H) * 2 - 1;
       return;
     }
     const dx = e.clientX - drag.x;
@@ -361,6 +398,7 @@ export function createIsland(root, { onClassic }) {
     }
   };
   stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointerleave', () => { hoverIdx = -1; tilt.tx = tilt.ty = 0; el.classList.remove('hovering'); });
   stage.addEventListener('pointercancel', () => { drag = null; el.classList.remove('dragging'); });
 
   function pick(e) {
@@ -434,9 +472,21 @@ export function createIsland(root, { onClassic }) {
       el.classList.add('settled');
     }
     holder.rotation.y += (spin.goal - holder.rotation.y) * (reduced ? 1 : 1 - Math.exp(-dt * 6));
-    island.update(t, reduced);
+    // day <-> night fades over about a second
+    nightF += ((nightOn ? 1 : 0) - nightF) * (reduced ? 1 : Math.min(1, dt * 2.5));
+    hemi.color.lerpColors(DAY.sky, NIGHT.sky, nightF);
+    hemi.groundColor.lerpColors(DAY.ground, NIGHT.ground, nightF);
+    hemi.intensity = 1.7 - nightF * 1.05;
+    sun.color.lerpColors(DAY.sun, NIGHT.sun, nightF);
+    sun.intensity = 2.4 - nightF * 1.75;
+    if (!reduced) {
+      tilt.x += (tilt.ty * 0.035 - tilt.x) * Math.min(1, dt * 3);
+      tilt.y += (-tilt.tx * 0.035 - tilt.y) * Math.min(1, dt * 3);
+      tiltG.rotation.set(tilt.x, 0, tilt.y);
+    }
+    island.update(t, reduced, { dt, night: nightF, active: current, hover: hoverIdx });
     applyCamera();
-    holder.updateMatrixWorld();
+    scene.updateMatrixWorld();
     renderer.render(scene, cam);
     updateOverlay();
   }
